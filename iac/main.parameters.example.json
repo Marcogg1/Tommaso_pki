@@ -1,0 +1,38 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "namePrefix": { "value": "<prefix, 3 to 20 characters>" },
+    "containerImage": { "value": "<registry>.azurecr.io/innovalift-pki:<tag>" },
+    "containerRegistryName": { "value": "<registry: letters and digits, globally unique>" },
+    "internalOnlyIngress": { "value": false },
+    "sqlEntraAdminGroupObjectId": { "value": "<object id of your SQL admin group>" },
+    "sqlEntraAdminGroupName": { "value": "<display name of your SQL admin group>" },
+    "sqlSkuName": { "value": "Basic" },
+    "abnormalIssuanceThreshold": { "value": 100 },
+    "alertEmailReceivers": { "value": [] },
+    "keyVaultKeyId": { "value": "" },
+    "rootPem": { "value": "" },
+    "intermediatePem": { "value": "" },
+
+    "instanceEnv": {
+      "value": [
+        { "name": "Authentication__Entra__TenantId", "value": "<your tenant id>" },
+        { "name": "Authentication__Entra__Audience", "value": "api://<PKI API application id>" },
+
+        { "name": "Pki__Profiles__container-identity-slot1__ValidityDays", "value": "365" },
+        { "name": "Pki__Profiles__container-identity-slot1__Eku__0", "value": "clientAuth" },
+        { "name": "Pki__Profiles__container-identity-slot1__PreAuthorization", "value": "None" },
+
+        { "name": "Pki__Clients__0__Name", "value": "provisioning-station" },
+        { "name": "Pki__Clients__0__Auth__Type", "value": "entra" },
+        { "name": "Pki__Clients__0__Auth__AppId", "value": "<PROVIDER: station client id>" },
+        { "name": "Pki__Clients__0__Auth__Role", "value": "pki.sign" },
+        { "name": "Pki__Clients__0__Profiles__0", "value": "container-identity-slot1" },
+        { "name": "Pki__Clients__0__Scopes__0", "value": "sign" },
+        { "name": "Pki__Clients__0__RateLimitPerMinute", "value": "<deployment guide, section 7.5>" },
+        { "name": "Pki__Clients__0__DailyQuota", "value": "<deployment guide, section 7.5>" }
+      ]
+    }
+  }
+}

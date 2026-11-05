@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Revokes the live certificates of one Cloud ID on an instance, for
+       developers who re-provision the same board. Runs on a workstation and
+       signs in to Entra ID itself with MSAL, or through the Azure CLI on
+       request. Not trimmed: MSAL and the Azure SDK resolve types by
+       reflection. The MSAL versions are the ones Azure.Identity brings. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Innovalift.Pki.RevokeTool</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Azure.Identity" Version="1.17.1" />
+    <PackageReference Include="Microsoft.Identity.Client" Version="4.78.0" />
+    <PackageReference Include="Microsoft.Identity.Client.Extensions.Msal" Version="4.78.0" />
+  </ItemGroup>
+
+</Project>

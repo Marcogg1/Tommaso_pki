@@ -1,0 +1,88 @@
+# Build, test and publish the workstation tools. Shared by azure-pipelines.yml
+# (build and deploy an instance) and pipelines/build.yml (build only). Needs
+# no instance configuration, no variable group and no service connection.
+
+stages:
+  - stage: Test
+    displayName: Build and test
+    jobs:
+      - job: Test
+        pool:
+          vmImage: ubuntu-latest
+        steps:
+          - task: UseDotNet@2
+            displayName: Install .NET SDK (global.json)
+            inputs:
+              useGlobalJson: true
+          - script: dotnet test Innovalift.Pki.sln --configuration Release
+            displayName: dotnet test
+
+          # Offline ceremony tool: the only binary carried to the air-gapped
+          # host (runbooks 01-02) - no .NET SDK, no PowerShell 7. Trimmed and
+          # free of third-party packages so the artifact stays small enough to
+          # be reviewed before a ceremony.
+          - script: |
+              set -euo pipefail
+              dotnet publish tools/ceremony/Innovalift.Pki.CeremonyTool \
+                --configuration Release \
+                --runtime win-x64 \
+                --self-contained \
+                -p:PublishSingleFile=true \
+                -p:IncludeNativeLibrariesForSelfExtract=true \
+                -p:DebugType=none \
+                --output "$(Build.ArtifactStagingDirectory)/ceremony-tool"
+              cd "$(Build.ArtifactStagingDirectory)/ceremony-tool"
+              sha256sum Innovalift.Pki.CeremonyTool.exe | tee SHA256SUMS.txt
+            displayName: Publish offline ceremony tool (self-contained win-x64, SHA-256 recorded)
+
+          - task: PublishBuildArtifacts@1
+            displayName: Publish ceremony-tool artifact
+            inputs:
+              PathtoPublish: $(Build.ArtifactStagingDirectory)/ceremony-tool
+              ArtifactName: ceremony-tool
+
+          # Azure half of the ceremony tooling (runbook 02 steps 1-2). Runs on
+          # a networked workstation and is published separately so the Azure
+          # SDK never travels to the air-gapped host.
+          - script: |
+              set -euo pipefail
+              dotnet publish tools/ceremony/Innovalift.Pki.CeremonyTool.Azure \
+                --configuration Release \
+                --runtime win-x64 \
+                --self-contained \
+                -p:PublishSingleFile=true \
+                -p:IncludeNativeLibrariesForSelfExtract=true \
+                -p:DebugType=none \
+                --output "$(Build.ArtifactStagingDirectory)/ceremony-tool-azure"
+              cd "$(Build.ArtifactStagingDirectory)/ceremony-tool-azure"
+              sha256sum Innovalift.Pki.CeremonyTool.Azure.exe | tee SHA256SUMS.txt
+            displayName: Publish Azure ceremony tool (self-contained win-x64, SHA-256 recorded)
+
+          - task: PublishBuildArtifacts@1
+            displayName: Publish ceremony-tool-azure artifact
+            inputs:
+              PathtoPublish: $(Build.ArtifactStagingDirectory)/ceremony-tool-azure
+              ArtifactName: ceremony-tool-azure
+
+          # Revoke tool for developers who provision the same board again
+          # (docs/operators/revoke-tool.md). Runs on a networked workstation
+          # and needs no .NET SDK there.
+          - script: |
+              set -euo pipefail
+              dotnet publish tools/revoke/Innovalift.Pki.RevokeTool \
+                --configuration Release \
+                --runtime win-x64 \
+                --self-contained \
+                -p:PublishSingleFile=true \
+                -p:IncludeNativeLibrariesForSelfExtract=true \
+                -p:DebugType=none \
+                --output "$(Build.ArtifactStagingDirectory)/revoke-tool"
+              cd "$(Build.ArtifactStagingDirectory)/revoke-tool"
+              sha256sum Innovalift.Pki.RevokeTool.exe | tee SHA256SUMS.txt
+            displayName: Publish revoke tool (self-contained win-x64, SHA-256 recorded)
+
+          - task: PublishBuildArtifacts@1
+            displayName: Publish revoke-tool artifact
+            inputs:
+              PathtoPublish: $(Build.ArtifactStagingDirectory)/revoke-tool
+              ArtifactName: revoke-tool

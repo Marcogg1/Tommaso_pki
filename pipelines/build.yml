@@ -1,0 +1,13 @@
+# Innovalift PKI Service - build and test only.
+#
+# For a repository that builds the service without deploying an instance, for
+# example as pull request validation. It needs no variable group, no secure
+# file and no service connection. Deployment is azure-pipelines.yml.
+
+trigger:
+  branches:
+    include:
+      - main
+
+stages:
+  - template: templates/build-and-test.yml

@@ -1,0 +1,14 @@
+**/bin/
+**/obj/
+**/TestResults/
+.git/
+.vs/
+.vscode/
+.idea/
+docs/
+iac/
+tests/
+tools/
+*.md
+secrets/
+ceremony-work/

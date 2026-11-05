@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- ONLINE half of the ceremony tooling: the verbs that talk to Key Vault.
+       It runs on a networked workstation and is deliberately a separate
+       binary so the Azure SDK never reaches the air-gapped host (runbook 02).
+       Not trimmed: the Azure SDK resolves types by reflection. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Innovalift.Pki.CeremonyTool.Azure</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Innovalift.Pki.CeremonyTool.Operations\Innovalift.Pki.CeremonyTool.Operations.csproj" />
+    <ProjectReference Include="..\..\..\src\Innovalift.Pki.Infrastructure\Innovalift.Pki.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

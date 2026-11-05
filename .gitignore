@@ -1,0 +1,90 @@
+# Build outputs
+bin/
+obj/
+out/
+publish/
+*.user
+*.suo
+.vs/
+.vscode/
+.idea/
+TestResults/
+artifacts/
+
+# NuGet
+*.nupkg
+packages/
+
+# Key material — NEVER commit (spec §7.6)
+*.key
+*.pem.key
+*.pfx
+*.p12
+*.p8
+*.pk8
+secrets/
+ceremony-work/
+**/ceremony-output/
+
+# Local settings
+appsettings.*.local.json
+*.local.json
+.env
+
+# Instance parameters live in each instance's Azure DevOps project (a secure
+# file), never in the repository. Only the example is tracked.
+iac/*.parameters.json
+!iac/main.parameters.example.json
+
+# OS noise
+Thumbs.db
+.DS_Store
+
+# Certificates, keys and custody files from the ceremony tools. A PEM may hold a
+# private key, so none is tracked. Keep them on the custody media.
+*.pem
+*.csr
+*.crt
+*.cer
+*.der
+station-out/
+ceremony-record*.json
+ceremony-record*.txt
+CUSTODY-*.pdf
+OWNER.txt
+OWNER-*.txt
+
+# Workstation tools downloaded from a pipeline run
+*.exe
+/ceremony-tool/
+/ceremony-tool-azure/
+/revoke-tool/
+/revoke.json
+
+# A parameters file kept in a clone by mistake, and compiled templates. Do not
+# widen this to *.parameters.json: the tests track a fixture of that name.
+pki-instance.parameters.json
+iac/main.json
+iac/acr.json
+
+# More local settings
+*.local.*
+.env.*
+
+# The local SQLite ledger
+*.db
+*.db-shm
+*.db-wal
+
+# Python, for the Entra probe
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# More build and editor noise
+*.binlog
+*.rsuser
+*.swp
+*~
+desktop.ini

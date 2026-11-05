@@ -1,0 +1,38 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "namePrefix": { "value": "fixture-pki" },
+    "containerImage": { "value": "fixturepkiacr.azurecr.io/innovalift-pki:1" },
+    "containerRegistryName": { "value": "fixturepkiacr" },
+    "internalOnlyIngress": { "value": false },
+    "sqlEntraAdminGroupObjectId": { "value": "00000000-0000-0000-0000-00000000a001" },
+    "sqlEntraAdminGroupName": { "value": "fixture-pki-sql-admins" },
+    "sqlSkuName": { "value": "Basic" },
+    "abnormalIssuanceThreshold": { "value": 180 },
+    "alertEmailReceivers": { "value": [] },
+    "keyVaultKeyId": { "value": "" },
+    "rootPem": { "value": "" },
+    "intermediatePem": { "value": "" },
+
+    "instanceEnv": {
+      "value": [
+        { "name": "Authentication__Entra__TenantId", "value": "00000000-0000-0000-0000-00000000a002" },
+        { "name": "Authentication__Entra__Audience", "value": "api://00000000-0000-0000-0000-00000000a003" },
+
+        { "name": "Pki__Profiles__container-identity-slot1__ValidityDays", "value": "365" },
+        { "name": "Pki__Profiles__container-identity-slot1__Eku__0", "value": "clientAuth" },
+        { "name": "Pki__Profiles__container-identity-slot1__PreAuthorization", "value": "None" },
+
+        { "name": "Pki__Clients__0__Name", "value": "provisioning-station" },
+        { "name": "Pki__Clients__0__Auth__Type", "value": "entra" },
+        { "name": "Pki__Clients__0__Auth__AppId", "value": "908e4a4a-6f38-4d90-bc60-2304e5b9dd4d" },
+        { "name": "Pki__Clients__0__Auth__Role", "value": "pki.sign" },
+        { "name": "Pki__Clients__0__Profiles__0", "value": "container-identity-slot1" },
+        { "name": "Pki__Clients__0__Scopes__0", "value": "sign" },
+        { "name": "Pki__Clients__0__RateLimitPerMinute", "value": "20" },
+        { "name": "Pki__Clients__0__DailyQuota", "value": "720" }
+      ]
+    }
+  }
+}

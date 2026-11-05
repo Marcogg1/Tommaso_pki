@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Ceremony logic shared by the offline and the Azure tool. Deliberately
+       free of PackageReferences: everything the offline ceremony needs comes
+       from the BCL, so the air-gapped binary carries no third-party code. -->
+  <PropertyGroup>
+    <RootNamespace>Innovalift.Pki.CeremonyTool</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="QRCoder" Version="1.6.0" />
+  </ItemGroup>
+
+</Project>

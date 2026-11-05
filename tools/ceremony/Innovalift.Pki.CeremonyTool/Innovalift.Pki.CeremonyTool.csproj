@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- OFFLINE ceremony binary: the only artifact carried to the air-gapped
+       host (runbooks 01-02). Through the Operations library it references
+       nothing but the BCL, which keeps the published binary small enough to
+       be reviewed and allows trimming - neither is possible once the Azure
+       SDK or EF Core reflection paths are linked in. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Innovalift.Pki.CeremonyTool</RootNamespace>
+    <PublishTrimmed>true</PublishTrimmed>
+    <!-- Overrides the solution default: the ceremony path has no SqlClient,
+         so it does not need ICU (see Directory.Build.props). -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Innovalift.Pki.CeremonyTool.Operations\Innovalift.Pki.CeremonyTool.Operations.csproj" />
+  </ItemGroup>
+
+</Project>

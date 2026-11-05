@@ -1,0 +1,178 @@
+# Innovalift PKI Service - build, test and idempotent deploy of one instance.
+#
+# Every stage is safe to re-run: Bicep deployments are incremental (a no-op
+# when nothing changed), `az acr build` re-tags, EF migrations apply only
+# pending migrations, and the SQL bootstrap skips existing principals.
+#
+# The repository holds no instance configuration. Everything that identifies
+# an instance lives in the Azure DevOps project that runs this pipeline
+# (deployment guide, section 3):
+#
+#   - Variable group "pki-instance" (Pipelines > Library), authorized for
+#     this pipeline:
+#       serviceConnection  ARM service connection, workload identity
+#                          federation, Owner on the resource group and
+#                          member of the SQL admin group
+#       resourceGroup      the instance's resource group (it must exist)
+#       namePrefix         the template's namePrefix
+#       acrName            the container registry name
+#   - Secure file "pki-instance.parameters.json" (Pipelines > Library >
+#     Secure files), authorized for this pipeline: the instance's parameters,
+#     written from iac/main.parameters.example.json. It carries no secret,
+#     only names, ids and public certificates.
+#   - Environment "pki-production" with a manual-approval check: the Deploy
+#     stage, and the Migrate stage behind it, run only after a named
+#     approver signs off the specific run.
+#
+# Stages: Test (every run), Validate (every run: a read-only what-if of the
+# instance against its parameters), Deploy and Migrate (main only).
+
+trigger:
+  branches:
+    include:
+      - main
+
+variables:
+  - group: pki-instance
+  - name: parametersSecureFile
+    value: pki-instance.parameters.json
+  - name: imageRepository
+    value: innovalift-pki
+  - name: imageTag
+    value: $(Build.BuildId)
+
+stages:
+  - template: pipelines/templates/build-and-test.yml
+
+  - stage: Validate
+    displayName: What-if against the instance (read-only)
+    dependsOn: Test
+    jobs:
+      - job: WhatIf
+        pool:
+          vmImage: ubuntu-latest
+        steps:
+          - task: DownloadSecureFile@1
+            name: instanceParameters
+            displayName: Download the instance parameters
+            inputs:
+              secureFile: $(parametersSecureFile)
+          - task: AzureCLI@2
+            displayName: az deployment group what-if (main.bicep)
+            inputs:
+              azureSubscription: $(serviceConnection)
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                set -euo pipefail
+                # Compare against the image the instance runs today, so that a
+                # run changing nothing shows no change. A first deployment has
+                # no container app yet, and gets this run's tag instead.
+                IMAGE=$(az resource show \
+                  --resource-group "$(resourceGroup)" \
+                  --resource-type Microsoft.App/containerApps \
+                  --name "$(namePrefix)-app" \
+                  --query "properties.template.containers[0].image" -o tsv 2>/dev/null \
+                  || echo "$(acrName).azurecr.io/$(imageRepository):$(imageTag)")
+                echo "Comparing with image: $IMAGE"
+                az deployment group what-if \
+                  --resource-group "$(resourceGroup)" \
+                  --template-file iac/main.bicep \
+                  --parameters "@$(instanceParameters.secureFilePath)" \
+                  --parameters containerImage="$IMAGE"
+
+  - stage: Deploy
+    displayName: Deploy infrastructure and image
+    dependsOn: Validate
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      # Deployment job bound to the pki-production environment: the
+      # environment carries a manual-approval check, so nothing reaches the
+      # PKI resource group without a human approving the specific run.
+      - deployment: Deploy
+        pool:
+          vmImage: ubuntu-latest
+        environment: pki-production
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self # deployment jobs skip checkout by default; the iac/ templates are needed
+                - task: DownloadSecureFile@1
+                  name: instanceParameters
+                  displayName: Download the instance parameters
+                  inputs:
+                    secureFile: $(parametersSecureFile)
+                - task: AzureCLI@2
+                  displayName: Deploy container registry (acr.bicep)
+                  inputs:
+                    azureSubscription: $(serviceConnection)
+                    scriptType: bash
+                    scriptLocation: inlineScript
+                    inlineScript: |
+                      az deployment group create \
+                        --resource-group "$(resourceGroup)" \
+                        --template-file iac/acr.bicep \
+                        --parameters registryName="$(acrName)"
+
+                - task: AzureCLI@2
+                  displayName: Build and push image (az acr build)
+                  inputs:
+                    azureSubscription: $(serviceConnection)
+                    scriptType: bash
+                    scriptLocation: inlineScript
+                    inlineScript: |
+                      az acr build \
+                        --registry "$(acrName)" \
+                        --image "$(imageRepository):$(imageTag)" \
+                        --image "$(imageRepository):latest" \
+                        .
+
+                - task: AzureCLI@2
+                  displayName: Deploy service footprint (main.bicep)
+                  inputs:
+                    azureSubscription: $(serviceConnection)
+                    scriptType: bash
+                    scriptLocation: inlineScript
+                    inlineScript: |
+                      az deployment group create \
+                        --resource-group "$(resourceGroup)" \
+                        --template-file iac/main.bicep \
+                        --parameters "@$(instanceParameters.secureFilePath)" \
+                        --parameters containerImage="$(acrName).azurecr.io/$(imageRepository):$(imageTag)"
+
+  - stage: Migrate
+    displayName: Apply migrations (explicit, spec section 9)
+    dependsOn: Deploy
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - job: Migrate
+        pool:
+          vmImage: ubuntu-latest
+        steps:
+          - task: UseDotNet@2
+            displayName: Install .NET SDK (global.json)
+            inputs:
+              useGlobalJson: true
+          - task: AzureCLI@2
+            displayName: dotnet ef database update + service user bootstrap
+            inputs:
+              azureSubscription: $(serviceConnection)
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                set -euo pipefail
+                SQL_FQDN="$(namePrefix)-sql$(az cloud show --query suffixes.sqlServerHostname -o tsv)"
+                IDENTITY_CLIENT_ID=$(az deployment group show \
+                  --resource-group "$(resourceGroup)" --name main \
+                  --query properties.outputs.identityClientId.value -o tsv)
+                echo "Applying migrations to $SQL_FQDN/pki-ledger"
+                dotnet tool restore
+                dotnet ef database update \
+                  --project src/Innovalift.Pki.Infrastructure \
+                  --connection "Server=tcp:$SQL_FQDN,1433;Database=pki-ledger;Authentication=Active Directory Default;Encrypt=True;"
+                dotnet run --project tools/sql-bootstrap -- \
+                  --server "$SQL_FQDN" \
+                  --database pki-ledger \
+                  --identity-name "$(namePrefix)-id" \
+                  --identity-client-id "$IDENTITY_CLIENT_ID"
